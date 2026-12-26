@@ -34,3 +34,19 @@ readonly struct Projection
     public Vector2 Map(float x, float y) =>
         (origin + x*xAxis + y*yAxis) / (1 + g*x + h*y);
 }
+
+static class CropFrame
+{
+    // A handle dragged past the picture can always return to the exact border.
+    public static Vector2 Position(System.Drawing.RectangleF image, Vector2 center, float snap)
+    {
+        float Normalize(float value, float length)
+        {
+            float margin = Math.Min(snap, length * .02f);
+            if (value <= margin) return 0;
+            if (value >= length-margin) return 1;
+            return value / length;
+        }
+        return new(Normalize(center.X-image.X,image.Width),Normalize(center.Y-image.Y,image.Height));
+    }
+}

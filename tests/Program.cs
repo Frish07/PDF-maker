@@ -25,3 +25,53 @@ if (args.Length==3)
     using var output=File.Create(args[2]);
     Pdf.Write(output,2,i=>i==0 ? (200,300,File.ReadAllBytes(args[0])) : (300,200,File.ReadAllBytes(args[1])));
 }
+
+foreach (var scale in new[] {1f, 1.25f, 1.5f, 2f})
+{
+    var rect = new System.Drawing.RectangleF(35.5f,40,810*scale,500*scale);
+    foreach (var corner in square)
+    {
+        var handle = new Vector2(rect.X,rect.Y) + corner*new Vector2(rect.Width,rect.Height);
+        foreach (float overshoot in new[] {-2f,0f,100f})
+        {
+            var mouse = handle + (2*corner-Vector2.One)*overshoot;
+            if (CropFrame.Position(rect,mouse,4*scale)!=corner) throw new Exception("Lost edge");
+        }
+    }
+}
+Console.WriteLine("Crop handles OK");
+
+#if WINDOWS
+foreach (int dpi in new[] {72,96,144,300})
+{
+    string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.png");
+    try
+    {
+        using (var original = new Bitmap(400,200))
+        {
+            original.SetResolution(dpi, dpi);
+            using (var g = Graphics.FromImage(original))
+            {
+                g.Clear(Color.White);
+                g.FillRectangle(Brushes.Red,0,0,10,200);
+                g.FillRectangle(Brushes.Blue,390,0,10,200);
+            }
+            original.Save(path,System.Drawing.Imaging.ImageFormat.Png);
+        }
+        var scan = new Scan(path);
+        using var loaded = scan.Load();
+        scan.Corners = [new(.2f,0),new(.8f,0),new(.8f,1),new(.2f,1)];
+        using var crop = scan.Render(loaded);
+        if (crop.Width!=240 || crop.GetPixel(0,0).B<240) throw new Exception("Crop failed");
+        scan.Corners = Scan.Full();
+        using var full = scan.Render(loaded);
+        using var preview = scan.Render(loaded,200);
+        foreach (var img in new[]{loaded,full,preview})
+            foreach (int y in new[]{0,img.Height-1})
+                if (img.GetPixel(0,y).B>15 || img.GetPixel(img.Width-1,y).R>15)
+                    throw new Exception($"Missing edge at {dpi} DPI");
+    }
+    finally { File.Delete(path); }
+}
+Console.WriteLine("Import, crop, reset and preview OK");
+#endif

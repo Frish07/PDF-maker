@@ -7,4 +7,13 @@
   <ItemGroup>
     <Compile Include="../Geometry.cs;../Pdf.cs" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(WindowsTests)' == 'true'">
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(WindowsTests)' == 'true'">
+    <Compile Include="../Scan.cs" />
+  </ItemGroup>
 </Project>

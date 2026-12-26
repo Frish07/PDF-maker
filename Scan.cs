@@ -25,7 +25,10 @@ sealed class Scan
         var bmp = new Bitmap(img.Width, img.Height, PixelFormat.Format32bppRgb);
         using var graphics = Graphics.FromImage(bmp);
         graphics.Clear(Color.White);
-        graphics.DrawImageUnscaled(img, 0, 0);
+        // Both rectangles are in pixels. Physical DPI must never resize a scan.
+        graphics.PageUnit = GraphicsUnit.Pixel;
+        var pixels = new Rectangle(Point.Empty, img.Size);
+        graphics.DrawImage(img, pixels, pixels, GraphicsUnit.Pixel);
         return bmp;
     }
 

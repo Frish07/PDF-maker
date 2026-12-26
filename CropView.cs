@@ -6,6 +6,7 @@ sealed class CropView : Control
     public Scan? Page;
     public Bitmap? Photo, Preview;
     int drag = -1;
+    Vector2 grabOffset;
     float Unit => DeviceDpi/96f;
 
     public CropView()
@@ -37,7 +38,8 @@ sealed class CropView : Control
         }
         var r = Fit(image);
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        g.DrawImage(image,r);
+        g.PageUnit = GraphicsUnit.Pixel;
+        g.DrawImage(image, r, new RectangleF(0,0,image.Width,image.Height), GraphicsUnit.Pixel);
         if (Preview != null) return;
         var pts = Points(r);
         g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -70,7 +72,10 @@ sealed class CropView : Control
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
-        if (e.Button == MouseButtons.Left && (drag = Hit(e.Location)) >= 0) Capture = true;
+        if (e.Button != MouseButtons.Left || (drag = Hit(e.Location)) < 0) return;
+        var center = Points(Fit(Photo!))[drag];
+        grabOffset = new Vector2(center.X-e.X, center.Y-e.Y);
+        Capture = true;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -83,7 +88,7 @@ sealed class CropView : Control
         var r = Fit(Photo);
         var corners = Page!.Corners;
         var old = corners[drag];
-        corners[drag] = Vector2.Clamp(new((e.X-r.X)/r.Width,(e.Y-r.Y)/r.Height),Vector2.Zero,Vector2.One);
+        corners[drag] = CropFrame.Position(r, new Vector2(e.X,e.Y)+grabOffset, 4*Unit);
         if (!Projection.Valid(corners)) corners[drag] = old;
         Invalidate();
     }
