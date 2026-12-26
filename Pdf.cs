@@ -23,7 +23,8 @@ static class Pdf
         for (int i=0;i<count;i++)
         {
             var (width,height,jpeg) = page(i);
-            double scale = 842.0 / Math.Max(width,height);
+            // Use a consistent 96 pixels per inch so cropping also shrinks the page.
+            const double scale = 72.0 / 96.0;
             string w = (width*scale).ToString("0.###",CultureInfo.InvariantCulture);
             string h = (height*scale).ToString("0.###",CultureInfo.InvariantCulture);
             int image = 4+i*3;

@@ -5,6 +5,7 @@ sealed class CropView : Control
 {
     public Scan? Page;
     public Bitmap? Photo, Preview;
+    public event Action? FrameChanged;
     int drag = -1;
     Vector2 grabOffset;
     float Unit => DeviceDpi/96f;
@@ -90,6 +91,7 @@ sealed class CropView : Control
         var old = corners[drag];
         corners[drag] = CropFrame.Position(r, new Vector2(e.X,e.Y)+grabOffset, 4*Unit);
         if (!Projection.Valid(corners)) corners[drag] = old;
+        if (corners[drag]!=old) FrameChanged?.Invoke();
         Invalidate();
     }
 

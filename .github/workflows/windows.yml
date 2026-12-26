@@ -1,5 +1,7 @@
 name: Windows image tests
-on: push
+on:
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -10,4 +12,5 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - run: dotnet run --project tests -p:WindowsTests=true
+      - run: dotnet build tests -p:WindowsTests=true
+      - run: dotnet tests/bin/Debug/net8.0-windows/Tests.dll

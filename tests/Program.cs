@@ -75,3 +75,10 @@ foreach (int dpi in new[] {72,96,144,300})
 }
 Console.WriteLine("Import, crop, reset and preview OK");
 #endif
+
+var landscape = new System.Drawing.Size(1600,900);
+if (CropFrame.Size(landscape,square)!=(1600,900) ||
+    CropFrame.Size(landscape,[new(.25f,0),new(.75f,0),new(.75f,1),new(.25f,1)])!=(800,900) ||
+    CropFrame.Size(new(900,1600),square,800)!=(450,800))
+    throw new Exception("Crop size mismatch");
+Console.WriteLine("Page sizing OK");

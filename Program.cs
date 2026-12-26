@@ -64,11 +64,11 @@ sealed class Editor : Form
         }
         Add(tools,"+  Добавить",130,Choose,true);
         rotate = Add(tools,"Поворот 90°",115,() => {
-            Edit();
             view.Photo!.RotateFlip(RotateFlipType.Rotate90FlipNone);
             view.Page!.Rotate();
+            Edit();
         });
-        reset = Add(tools,"Сбросить рамку",145,() => { Edit(); view.Page!.Corners=Scan.Full(); });
+        reset = Add(tools,"Сбросить рамку",145,() => { view.Page!.Corners=Scan.Full(); Edit(); });
         preview = Add(tools,"Предпросмотр",150,() => {
             if (view.Preview != null) Edit();
             else
@@ -81,6 +81,7 @@ sealed class Editor : Form
         up = Add(order,"Вверх",65,()=>Shift(-1));
         down = Add(order,"Вниз",65,()=>Shift(1));
         remove = Add(order,"Удалить",78,()=>Shift(0));
+        view.FrameChanged += UpdateStatus;
         AllowDrop = true;
         DragEnter += (_,e) => {
             if (!busy && e.Data?.GetDataPresent(DataFormats.FileDrop)==true) e.Effect=DragDropEffects.Copy;
@@ -107,10 +108,20 @@ sealed class Editor : Form
         save.Enabled = pages.Items.Count>0;
         rotate.Enabled = preview.Enabled = reset.Enabled = view.Photo!=null;
         preview.Text = view.Preview==null ? "Предпросмотр" : "К обрезке";
-        status.Text = Index<0 ? "Добавьте снимки документов" :
-            $"Страница {Index+1} из {pages.Items.Count}     •     " +
-            (view.Photo==null ? "Файл недоступен" : view.Preview!=null ? "Готовый вид страницы" : "Перетащите углы рамки к краям документа");
+        UpdateStatus();
         view.Invalidate();
+    }
+
+    void UpdateStatus()
+    {
+        if (view.Photo == null || view.Page == null)
+        {
+            status.Text = Index<0 ? "Добавьте снимки документов" : "Файл недоступен";
+            return;
+        }
+        var (w,h) = CropFrame.Size(view.Photo.Size,view.Page.Corners);
+        var mode = view.Preview==null ? "Перетащите углы рамки" : "Предпросмотр";
+        status.Text = $"Страница {Index+1} из {pages.Items.Count}     •     {w} × {h} пикс.     •     {mode}";
     }
 
     void SelectPage()

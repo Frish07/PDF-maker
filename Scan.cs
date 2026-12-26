@@ -41,12 +41,7 @@ sealed class Scan
 
     public unsafe Bitmap Render(Bitmap source, int limit = 6000)
     {
-        var size = new Vector2(source.Width, source.Height);
-        var p = Corners.Select(v => v*size).ToArray();
-        float Edge(int i) => Vector2.Distance(p[i], p[(i+1)%4]);
-        float w = Math.Max(Edge(0), Edge(2)), h = Math.Max(Edge(1), Edge(3));
-        float scale = Math.Min(1, limit/Math.Max(w,h));
-        int width = Math.Max(2,(int)Math.Round(w*scale)), height = Math.Max(2,(int)Math.Round(h*scale));
+        var (width,height) = CropFrame.Size(source.Size,Corners,limit);
         int maxX = source.Width-1, maxY = source.Height-1;
         var map = new Projection(Corners);
         var result = new Bitmap(width,height,PixelFormat.Format32bppRgb);

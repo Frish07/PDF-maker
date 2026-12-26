@@ -37,6 +37,17 @@ readonly struct Projection
 
 static class CropFrame
 {
+    public static (int width,int height) Size(System.Drawing.Size source, Vector2[] corners, int limit = 6000)
+    {
+        var size = new Vector2(source.Width, source.Height);
+        var p = corners.Select(v => v*size).ToArray();
+        float Edge(int i) => Vector2.Distance(p[i], p[(i+1)%4]);
+        float w = Math.Max(Edge(0), Edge(2)), h = Math.Max(Edge(1), Edge(3));
+        float scale = Math.Min(1, limit/Math.Max(w,h));
+        int width = Math.Max(2,(int)Math.Round(w*scale)), height = Math.Max(2,(int)Math.Round(h*scale));
+        return (width,height);
+    }
+
     // A handle dragged past the picture can always return to the exact border.
     public static Vector2 Position(System.Drawing.RectangleF image, Vector2 center, float snap)
     {
