@@ -6,6 +6,7 @@ sealed class Scan
     public readonly string FileName;
     public Vector2[] Corners = Full();
     public int Turns;
+    public bool Previewing;
     public static Vector2[] Full() => [Vector2.Zero, Vector2.UnitX, Vector2.One, Vector2.UnitY];
 
     public Scan(string path) => FileName = path;

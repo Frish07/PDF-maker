@@ -30,6 +30,7 @@ sealed class CropView : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
+        g.Clear(BackColor);
         var image = Preview ?? Photo;
         if (image == null)
         {
@@ -98,9 +99,19 @@ sealed class CropView : Control
     protected override void OnMouseUp(MouseEventArgs e) { Capture = false; drag = -1; }
     protected override void OnMouseCaptureChanged(EventArgs e) { if (!Capture) drag = -1; }
 
+    public void Open(Scan page)
+    {
+        Page = page;
+        Photo = page.Load();
+        if (page.Previewing) Preview = page.Render(Photo,1600);
+        Invalidate();
+    }
+
     public void Clear()
     {
         drag = -1;
+        Capture = false;
+        grabOffset = Vector2.Zero;
         Photo?.Dispose();
         Preview?.Dispose();
         Preview = Photo = null;

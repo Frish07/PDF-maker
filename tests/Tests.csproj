@@ -9,11 +9,12 @@
   </ItemGroup>
   <PropertyGroup Condition="'$(WindowsTests)' == 'true'">
     <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup Condition="'$(WindowsTests)' == 'true'">
-    <Compile Include="../Scan.cs" />
+    <Compile Include="../Scan.cs;../CropView.cs;../Editor.cs" />
   </ItemGroup>
 </Project>

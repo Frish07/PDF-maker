@@ -82,3 +82,15 @@ if (CropFrame.Size(landscape,square)!=(1600,900) ||
     CropFrame.Size(new(900,1600),square,800)!=(450,800))
     throw new Exception("Crop size mismatch");
 Console.WriteLine("Page sizing OK");
+
+#if WINDOWS
+Exception? error=null;
+var ui=new Thread(()=>{
+    try { using var editor=new Editor(); editor.TestPages(); }
+    catch(Exception e) { error=e; }
+});
+ui.SetApartmentState(ApartmentState.STA);
+ui.Start();
+ui.Join();
+if (error!=null) throw error;
+#endif
