@@ -3,8 +3,9 @@ using System.Numerics;
 
 sealed class CropView : Control
 {
-    public Scan? Page;
-    public Bitmap? Photo, Preview;
+    public Scan? Page { get; private set; }
+    public Bitmap? Photo { get; private set; }
+    public Bitmap? Preview { get; private set; }
     public event Action? FrameChanged;
     int drag = -1;
     Vector2 grabOffset;
@@ -29,7 +30,26 @@ sealed class CropView : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        var g = e.Graphics;
+        // WinForms permanently replaces the control with a red X if a paint
+        // exception escapes. Keep the editor usable if GDI+ cannot resample.
+        try { PaintFrame(e.Graphics, InterpolationMode.HighQualityBicubic); }
+        catch (Exception ex) when (IsDrawingError(ex))
+        {
+            try { PaintFrame(e.Graphics, InterpolationMode.NearestNeighbor); }
+            catch (Exception retry) when (IsDrawingError(retry))
+            {
+                e.Graphics.Clear(BackColor);
+                TextRenderer.DrawText(e.Graphics, "Не удалось отобразить снимок. Выберите страницу заново.",
+                    Font,ClientRectangle,Color.White,TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            }
+        }
+    }
+
+    static bool IsDrawingError(Exception ex) => ex is ArgumentException or InvalidOperationException
+        or System.Runtime.InteropServices.ExternalException or OutOfMemoryException;
+
+    void PaintFrame(Graphics g, InterpolationMode interpolation)
+    {
         g.Clear(BackColor);
         var image = Preview ?? Photo;
         if (image == null)
@@ -39,7 +59,7 @@ sealed class CropView : Control
             return;
         }
         var r = Fit(image);
-        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.InterpolationMode = interpolation;
         g.PageUnit = GraphicsUnit.Pixel;
         g.DrawImage(image, r, new RectangleF(0,0,image.Width,image.Height), GraphicsUnit.Pixel);
         if (Preview != null) return;
@@ -99,23 +119,61 @@ sealed class CropView : Control
     protected override void OnMouseUp(MouseEventArgs e) { Capture = false; drag = -1; }
     protected override void OnMouseCaptureChanged(EventArgs e) { if (!Capture) drag = -1; }
 
-    public void Open(Scan page)
+    public void Open(Scan? page)
     {
+        Clear();
+        if (page == null) return;
+
+        // Render locks the source pixels. Never publish that bitmap to OnPaint
+        // until rendering has finished and both images have been unlocked.
+        var photo = page.Load();
+        Bitmap? preview = null;
+        try
+        {
+            if (page.Previewing) preview = page.Render(photo,1600);
+        }
+        catch
+        {
+            page.Previewing = false;
+            photo.Dispose();
+            throw;
+        }
         Page = page;
-        Photo = page.Load();
-        if (page.Previewing) Preview = page.Render(Photo,1600);
+        Photo = photo;
+        Preview = preview;
         Invalidate();
     }
 
-    public void Clear()
+    public void ShowPreview()
+    {
+        if (Photo == null || Page == null || Preview != null) return;
+        // The visible photo must stay paintable during preview generation.
+        using var source = (Bitmap)Photo.Clone();
+        Preview = Page.Render(source,1600);
+        Page.Previewing = true;
+        Invalidate();
+    }
+
+    public void Edit()
+    {
+        if (Page != null) Page.Previewing = false;
+        var old = Preview;
+        Preview = null;
+        old?.Dispose();
+        Invalidate();
+    }
+
+    void Clear()
     {
         drag = -1;
         Capture = false;
         grabOffset = Vector2.Zero;
-        Photo?.Dispose();
-        Preview?.Dispose();
+        var photo = Photo;
+        var preview = Preview;
         Preview = Photo = null;
         Page = null;
+        photo?.Dispose();
+        preview?.Dispose();
         Invalidate();
     }
 

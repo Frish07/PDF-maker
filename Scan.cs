@@ -4,6 +4,7 @@ using System.Drawing.Imaging;
 sealed class Scan
 {
     public readonly string FileName;
+    public int Number;
     public Vector2[] Corners = Full();
     public int Turns;
     public bool Previewing;

@@ -24,7 +24,7 @@ sealed partial class Editor : Form
         pages.BackColor = BackColor;
         pages.ForeColor = ForeColor;
         pages.HorizontalScrollbar = true;
-        pages.Format += (_,e) => e.Value = $"  {pages.Items.IndexOf(e.ListItem!)+1}.  {e.ListItem}";
+        pages.Format += (_,e) => { if (e.ListItem is Scan page) e.Value = $"  {page.Number}.  {page}"; };
         pages.FormattingEnabled = true;
         pages.SelectedIndexChanged += (_,_) => { if (!changingPages) SelectPage(); };
 
@@ -64,8 +64,8 @@ sealed partial class Editor : Form
             if (view.Preview != null) Edit();
             else
             {
-                view.Preview = view.Page!.Render(view.Photo!,1600);
-                view.Page.Previewing = true;
+                try { view.ShowPreview(); }
+                catch (Exception ex) { MessageBox.Show(this,$"Не удалось создать предпросмотр.\n{ex.Message}"); }
                 UpdateUi();
             }
         });
@@ -87,9 +87,7 @@ sealed partial class Editor : Form
 
     void Edit()
     {
-        view.Page!.Previewing = false;
-        view.Preview?.Dispose();
-        view.Preview=null;
+        view.Edit();
         UpdateUi();
     }
 
@@ -119,12 +117,9 @@ sealed partial class Editor : Form
 
     void SelectPage()
     {
-        view.Clear();
-        if (pages.SelectedItem is Scan page)
-        {
-            try { view.Open(page); }
-            catch (Exception ex) { MessageBox.Show(this,$"Не удалось открыть {page}\n{ex.Message}"); }
-        }
+        var page = pages.SelectedItem as Scan;
+        try { view.Open(page); }
+        catch (Exception ex) { MessageBox.Show(this,$"Не удалось открыть {page}\n{ex.Message}"); }
         UpdateUi();
     }
 
@@ -148,18 +143,25 @@ sealed partial class Editor : Form
             catch { errors.Add(Path.GetFileName(path)); }
         }
         if (added.Count>0)
-            ChangePages(added[0], () => pages.Items.AddRange(added.ToArray()));
+            ChangePages(added[0], list => list.AddRange(added));
         if (errors.Count>0) MessageBox.Show(this,"Пропущены файлы, которые не удалось открыть\n"+string.Join("\n",errors));
     }
 
     // Bind once, after the list has reached its final order and selection.
-    void ChangePages(Scan? selected, Action change)
+    void ChangePages(Scan? selected, Action<List<Scan>> change)
     {
+        var list = pages.Items.Cast<Scan>().ToList();
+        change(list);
+        // Native ListBox caches the formatted text at insertion time.
+        for (int i=0; i<list.Count; i++) list[i].Number=i+1;
+        int top = pages.Items.Count==0 ? 0 : pages.TopIndex;
         changingPages=true;
         pages.BeginUpdate();
         try
         {
-            change();
+            pages.Items.Clear();
+            pages.Items.AddRange(list.ToArray());
+            if (list.Count>0) pages.TopIndex=Math.Clamp(top,0,list.Count-1);
             pages.SelectedItem=selected;
         }
         finally
@@ -176,9 +178,23 @@ sealed partial class Editor : Form
         var scan=(Scan)pages.Items[pos];
         Scan? selected = direction!=0 ? scan : pages.Items.Count==1 ? null :
             (Scan)pages.Items[pos+1<pages.Items.Count ? pos+1 : pos-1];
-        ChangePages(selected, () => {
-            pages.Items.RemoveAt(pos);
-            if (direction!=0) pages.Items.Insert(pos+direction,scan);
+        ChangePages(selected, list => {
+            list.RemoveAt(pos);
+            if (direction!=0) list.Insert(pos+direction,scan);
+        });
+    }
+
+    static void WriteDocument(Stream output, Scan[] scans, IProgress<int>? progress=null)
+    {
+        Pdf.Write(output,scans.Length,i=>{
+            progress?.Report(i+1);
+            using var original=scans[i].Load();
+            using var bitmap=scans[i].Render(original);
+            using var stream=new MemoryStream();
+            using var options=new EncoderParameters(1);
+            options.Param[0]=new EncoderParameter(System.Drawing.Imaging.Encoder.Quality,93L);
+            bitmap.Save(stream,ImageCodecInfo.GetImageEncoders().First(c=>c.FormatID==ImageFormat.Jpeg.Guid),options);
+            return (bitmap.Width,bitmap.Height,stream.ToArray());
         });
     }
 
@@ -201,16 +217,7 @@ sealed partial class Editor : Form
         {
             await Task.Run(()=>{
                 using var output=File.Create(temp);
-                Pdf.Write(output,scans.Length,i=>{
-                    ((IProgress<int>)progress).Report(i+1);
-                    using var original=scans[i].Load();
-                    using var bitmap=scans[i].Render(original);
-                    using var stream=new MemoryStream();
-                    using var options=new EncoderParameters(1);
-                    options.Param[0]=new EncoderParameter(System.Drawing.Imaging.Encoder.Quality,93L);
-                    bitmap.Save(stream,ImageCodecInfo.GetImageEncoders().First(c=>c.FormatID==ImageFormat.Jpeg.Guid),options);
-                    return (bitmap.Width,bitmap.Height,stream.ToArray());
-                });
+                WriteDocument(output,scans,progress);
             });
             File.Move(temp,path,true);
             MessageBox.Show(this,$"PDF сохранён\n{path}","PDF Maker");
